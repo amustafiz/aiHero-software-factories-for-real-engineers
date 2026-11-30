@@ -5,6 +5,10 @@ Do these checks in this order before you report a change to `app/` as complete:
 1. `npm run typecheck`
 2. `npm run test`
 
+## Domain language
+
+`GLOSSARY.md` holds the canonical domain terms. Read it before you name anything in code, UI copy or emails, and swap any word you find under its _Avoid_ lists for the canonical term.
+
 ## When something breaks
 
 | Symptom                                         | Cause                                                                                                  |

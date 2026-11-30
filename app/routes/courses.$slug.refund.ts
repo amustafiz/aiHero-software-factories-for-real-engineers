@@ -24,7 +24,7 @@ const INELIGIBLE_RESPONSES: Record<
     status: 409,
   },
   claimed_seat: {
-    message: "A claimed team seat cannot be cancelled.",
+    message: "A claimed team seat cannot be refunded.",
     status: 403,
   },
   window_closed: {
@@ -32,11 +32,11 @@ const INELIGIBLE_RESPONSES: Record<
     status: 403,
   },
   watched_too_much: {
-    message: "You have watched too much of this course to cancel it.",
+    message: "You have watched too much of this course to request a refund.",
     status: 403,
   },
   completed_too_much: {
-    message: "You have completed too much of this course to cancel it.",
+    message: "You have completed too much of this course to request a refund.",
     status: 403,
   },
 };
@@ -49,7 +49,7 @@ const refundActionSchema = z.object({
   reason: z
     .string()
     .trim()
-    .min(10, "Tell us a little more about why you want to cancel.")
+    .min(10, "Tell us a little more about why you want a refund.")
     .max(1000, "Please keep your reason under 1000 characters."),
 });
 
@@ -67,25 +67,25 @@ function getLatestPurchase(userId: number, courseId: number) {
 }
 
 /**
- * The confirmation the learner gets in their inbox. There is no mail
- * transport wired up yet, so the built message goes to the server log.
+ * The Refund Request Confirmation the Student gets in their inbox. There is
+ * no mail transport wired up yet, so the built message goes to the server log.
  */
-function buildReversalEmail(input: {
-  learnerName: string;
-  learnerEmail: string;
+function buildRefundRequestConfirmationEmail(input: {
+  studentName: string;
+  studentEmail: string;
   courseTitle: string;
   amount: number;
 }) {
   return {
-    to: input.learnerEmail,
-    subject: `Reversal requested — ${input.courseTitle}`,
+    to: input.studentEmail,
+    subject: `Refund request received — ${input.courseTitle}`,
     body: [
-      `Hi ${input.learnerName},`,
+      `Hi ${input.studentName},`,
       "",
-      `We have your Reversal request for "${input.courseTitle}".`,
-      `The Reversal is for ${formatPrice(input.amount)}, the amount you paid.`,
+      `We have your refund request for "${input.courseTitle}".`,
+      `If it is approved, we will refund ${formatPrice(input.amount)}, the amount you paid, and your access to the course will end.`,
       "",
-      "Our team reviews every Reversal by hand. You do not need to do anything else — we will email you again when it is done.",
+      "Our team reviews every refund request by hand. You keep full access to the course while we look at it, and we will email you again once we have made a decision.",
       "",
       "— The Cadence team",
     ].join("\n"),
@@ -96,7 +96,7 @@ export async function action({ params, request }: Route.ActionArgs) {
   const currentUserId = await getCurrentUserId(request);
 
   if (!currentUserId) {
-    throw data("You must be logged in to cancel a purchase.", { status: 401 });
+    throw data("You must be logged in to request a refund.", { status: 401 });
   }
 
   const { slug } = parseParams(params, refundParamsSchema);
@@ -106,13 +106,13 @@ export async function action({ params, request }: Route.ActionArgs) {
     throw data("Course not found", { status: 404 });
   }
 
-  const learner = db
+  const student = db
     .select()
     .from(users)
     .where(eq(users.id, currentUserId))
     .get();
 
-  if (!learner) {
+  if (!student) {
     throw data("User not found", { status: 404 });
   }
 
@@ -148,9 +148,9 @@ export async function action({ params, request }: Route.ActionArgs) {
     .returning()
     .get();
 
-  const email = buildReversalEmail({
-    learnerName: learner.name,
-    learnerEmail: learner.email,
+  const email = buildRefundRequestConfirmationEmail({
+    studentName: student.name,
+    studentEmail: student.email,
     courseTitle: course.title,
     amount: refundableAmount,
   });

@@ -37,7 +37,7 @@ The period after a purchase during which a Student may raise a Refund Request, c
 _Avoid_: Cancel window, cancellation period
 
 **Refund Eligibility**:
-Whether a purchase may have a Refund Request raised against it right now: inside the Refund Window, not a claimed team seat, and under the watch-time limit.
+Whether a purchase may have a Refund Request raised against it right now: inside the Refund Window, not a claimed team seat, under the watch-time limit, and with less than half the course's lessons completed.
 
 **Refundable Amount**:
 What the Student actually paid for the purchase.

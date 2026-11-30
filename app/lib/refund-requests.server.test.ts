@@ -94,6 +94,39 @@ describe("Refund Requests", () => {
   });
 
   describe("resolveRefundRequest", () => {
+    it("returns an approved Refund Decision for the Student", () => {
+      const result = resolveRefundRequest({
+        refundId: refund.id,
+        decision: "approve",
+        resolvedByUserId: admin.id,
+        now,
+      });
+
+      if (!result.ok) throw new Error("expected approval to succeed");
+      expect(result.decisionEmail.to).toBe("test@example.com");
+      expect(result.decisionEmail.subject).toContain("approved");
+      expect(result.decisionEmail.body).toContain("$30.00");
+      expect(result.decisionEmail.body).toContain(
+        "access to the course has now ended"
+      );
+    });
+
+    it("returns a declined Refund Decision with the last day of the Refund Window", () => {
+      const result = resolveRefundRequest({
+        refundId: refund.id,
+        decision: "decline",
+        resolvedByUserId: admin.id,
+        now,
+      });
+
+      if (!result.ok) throw new Error("expected decline to succeed");
+      expect(result.decisionEmail.to).toBe("test@example.com");
+      expect(result.decisionEmail.subject).toContain("declined");
+      expect(result.decisionEmail.body).toContain(
+        "The last day to do so is March 15, 2026."
+      );
+    });
+
     it("approves with the full Refundable Amount", () => {
       const result = resolveRefundRequest({
         refundId: refund.id,

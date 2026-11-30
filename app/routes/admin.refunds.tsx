@@ -47,9 +47,12 @@ async function requireAdmin(request: Request) {
   const currentUserId = await getCurrentUserId(request);
 
   if (!currentUserId) {
-    throw data("Select a user from the DevUI panel to review Refund Requests.", {
-      status: 401,
-    });
+    throw data(
+      "Select a user from the DevUI panel to review Refund Requests.",
+      {
+        status: 401,
+      }
+    );
   }
 
   if (!isAdmin(currentUserId)) {
@@ -84,6 +87,10 @@ export async function action({ request }: Route.ActionArgs) {
     const { message, status } = FAILURE_RESPONSES[result.reason];
     return data({ error: message }, { status });
   }
+
+  // No mail transport yet: the Refund Decision goes to the server log.
+  const email = result.decisionEmail;
+  console.log(`[email] to=${email.to} subject=${email.subject}\n${email.body}`);
 
   return { success: true, decision: parsed.data.decision };
 }

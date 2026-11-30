@@ -8,7 +8,15 @@ import {
   RefundStatus,
   UserRole,
 } from "~/db/schema";
-import { getRefundableAmount } from "~/lib/refund-eligibility.server";
+import {
+  getRefundableAmount,
+  lastDayOfRefundWindow,
+  toCalendarDay,
+} from "~/lib/refund-eligibility.server";
+import {
+  buildRefundDecisionEmail,
+  type Email,
+} from "~/lib/refund-decision-email";
 
 // ─── Resolving Refund Requests ───
 // Only an Admin moves a Refund Request out of Requested. Approving always
@@ -19,7 +27,12 @@ export type RefundDecision = "approve" | "decline";
 export type ResolveRefundFailure = "not_admin" | "not_found" | "not_requested";
 
 export type ResolveRefundResult =
-  | { ok: true; refund: typeof refunds.$inferSelect }
+  | {
+      ok: true;
+      refund: typeof refunds.$inferSelect;
+      /** The Refund Decision to send the Student. */
+      decisionEmail: Email;
+    }
   | { ok: false; reason: ResolveRefundFailure };
 
 export type OpenRefundRequest = {
@@ -78,15 +91,28 @@ export function resolveRefundRequest(input: {
   }
 
   const existing = db
-    .select({ refund: refunds, amountPaid: purchases.amountPaid })
+    .select({
+      refund: refunds,
+      amountPaid: purchases.amountPaid,
+      purchasedAt: purchases.createdAt,
+      studentName: users.name,
+      studentEmail: users.email,
+      courseTitle: courses.title,
+    })
     .from(refunds)
     .innerJoin(purchases, eq(refunds.purchaseId, purchases.id))
+    .innerJoin(users, eq(purchases.userId, users.id))
+    .innerJoin(courses, eq(purchases.courseId, courses.id))
     .where(eq(refunds.id, input.refundId))
     .get();
 
   if (!existing) return { ok: false, reason: "not_found" };
 
   const approved = input.decision === "approve";
+  const now = input.now ?? new Date();
+  const refundableAmount = getRefundableAmount({
+    amountPaid: existing.amountPaid,
+  });
 
   // The status guard in the WHERE keeps two Admins from resolving the same
   // request at once: whoever is second updates nothing.
@@ -94,10 +120,8 @@ export function resolveRefundRequest(input: {
     .update(refunds)
     .set({
       status: approved ? RefundStatus.Approved : RefundStatus.Declined,
-      amountRefunded: approved
-        ? getRefundableAmount({ amountPaid: existing.amountPaid })
-        : null,
-      resolvedAt: (input.now ?? new Date()).toISOString(),
+      amountRefunded: approved ? refundableAmount : null,
+      resolvedAt: now.toISOString(),
       resolvedByUserId: input.resolvedByUserId,
     })
     .where(
@@ -111,5 +135,15 @@ export function resolveRefundRequest(input: {
 
   if (!updated) return { ok: false, reason: "not_requested" };
 
-  return { ok: true, refund: updated };
+  const decisionEmail = buildRefundDecisionEmail({
+    outcome: approved ? "approved" : "declined",
+    studentName: existing.studentName,
+    studentEmail: existing.studentEmail,
+    courseTitle: existing.courseTitle,
+    refundableAmount,
+    lastDayInWindow: lastDayOfRefundWindow(existing.purchasedAt),
+    decidedOn: toCalendarDay(now),
+  });
+
+  return { ok: true, refund: updated, decisionEmail };
 }

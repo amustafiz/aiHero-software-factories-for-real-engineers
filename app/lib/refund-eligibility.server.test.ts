@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createTestDb, seedBaseData } from "~/test/setup";
 import * as schema from "~/db/schema";
+import { eq } from "drizzle-orm";
 
 let testDb: ReturnType<typeof createTestDb>;
 
@@ -12,6 +13,7 @@ vi.mock("~/db", () => ({
 
 import {
   checkRefundEligibility,
+  getRefundableAmount,
   getRefundEligibility,
   isWithinRefundWindow,
   lastDayOfRefundWindow,
@@ -259,3 +261,31 @@ describe("getRefundEligibility", () => {
   });
 });
 
+describe("getRefundableAmount", () => {
+  it("is what the Student paid, not the course's list price", () => {
+    testDb = createTestDb();
+    const base = seedBaseData(testDb);
+    const listPrice = 5000;
+
+    testDb
+      .update(schema.courses)
+      .set({ price: listPrice })
+      .where(eq(schema.courses.id, base.course.id))
+      .run();
+
+    // Paid below list price (say, with a coupon) from a country with no
+    // purchasing-power discount.
+    const purchase = testDb
+      .insert(schema.purchases)
+      .values({
+        userId: base.user.id,
+        courseId: base.course.id,
+        amountPaid: 3000,
+        country: "US",
+      })
+      .returning()
+      .get();
+
+    expect(getRefundableAmount(purchase)).toBe(3000);
+  });
+});

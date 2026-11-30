@@ -94,6 +94,14 @@ export function checkRefundEligibility(
   };
 }
 
+/**
+ * The Refundable Amount: what the Student actually paid for the purchase,
+ * whatever the course's list price is now or was then.
+ */
+export function getRefundableAmount(purchase: { amountPaid: number }): number {
+  return purchase.amountPaid;
+}
+
 /** Gathers the facts for a purchase from the database and checks them. */
 export function getRefundEligibility(
   purchase: { id: number; userId: number; courseId: number; createdAt: string },
